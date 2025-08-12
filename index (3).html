@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<title>Urnik delavnice</title>
+<style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    th, td { border: 1px solid #ccc; padding: 4px; vertical-align: top; height: 40px; }
+    th { background: #eee; text-align: center; }
+    .pon { background-color: #d0e4f7; }
+    .tor { background-color: #d7f7d0; }
+    .sre { background-color: #ffe0b2; }
+    .cet { background-color: #e1d0f7; }
+    .pet { background-color: #f7d0d0; }
+    .optika { background-color: white !important; }
+    .time-col { width: 60px; background: #f5f5f5; font-weight: bold; text-align: center; }
+    .cell-content { font-size: 14px; }
+    .desc { font-size: 10px; color: #333; }
+    button { margin: 5px; padding: 5px 10px; }
+</style>
+</head>
+<body>
+<h2>Urnik delavnice</h2>
+<div>
+    <button onclick="changeWeek(-1)">« Prejšnji teden</button>
+    <span id="week-range"></span>
+    <button onclick="changeWeek(1)">Naslednji teden »</button>
+</div>
+<table id="schedule-table"></table>
+<script>
+let currentMonday = getMonday(new Date());
+
+function getMonday(d) {
+    d = new Date(d);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(d.setDate(diff));
+}
+
+function renderSchedule() {
+    const days = ["PON", "TOR", "SRE", "ČET", "PET"];
+    const colors = ["pon", "tor", "sre", "cet", "pet"];
+    const table = document.getElementById("schedule-table");
+    table.innerHTML = "";
+
+    // HEADER
+    let headerRow = "<tr><th class='time-col'>Ura</th>";
+    for (let i = 0; i < days.length; i++) {
+        let date = new Date(currentMonday);
+        date.setDate(date.getDate() + i);
+        const dateStr = date.toLocaleDateString('sl-SI');
+        headerRow += `<th class="${colors[i]}">Dvigalo 1<br>${days[i]}<br>${dateStr}</th>`;
+        headerRow += `<th class="${colors[i]}">Dvigalo 2<br>${days[i]}<br>${dateStr}</th>`;
+        headerRow += `<th class="optika">Optika<br>${days[i]}<br>${dateStr}</th>`;
+    }
+    headerRow += "</tr>";
+    table.innerHTML += headerRow;
+
+    // ČASOVNI SLOTI
+    let hours = [];
+    for (let h = 8; h <= 15; h++) {
+        hours.push(`${String(h).padStart(2,"0")}:00`);
+        hours.push(`${String(h).padStart(2,"0")}:30`);
+    }
+
+    for (let t of hours) {
+        let row = `<tr><td class='time-col'>${t}</td>`;
+        for (let i = 0; i < days.length; i++) {
+            for (let c = 0; c < 3; c++) {
+                let cellClass = (c === 2) ? 'optika' : colors[i];
+                row += `<td class='${cellClass}' onclick="editCell(this,'${i}','${t}',${c})" data-day="${i}" data-time="${t}" data-col="${c}"></td>`;
+            }
+        }
+        row += "</tr>";
+        table.innerHTML += row;
+    }
+    updateWeekRange();
+    loadData();
+}
+
+function editCell(cell, dayIndex, time, col) {
+    let name = prompt("Vnesi ime stranke:");
+    if (!name) return;
+    let desc = prompt("Kratek opis storitve:") || "";
+    let duration = parseInt(prompt("Trajanje dela (v minutah):", "30"), 10);
+    if (isNaN(duration) || duration <= 0) duration = 30;
+
+    const allCells = Array.from(document.querySelectorAll(`td[data-day='${dayIndex}'][data-col='${col}']`));
+    const startIndex = allCells.findIndex(c => c.dataset.time === time);
+    const slots = Math.ceil(duration / 30);
+
+    for (let i = 0; i < slots && startIndex + i < allCells.length; i++) {
+        allCells[startIndex + i].innerHTML = i === 0
+            ? `<div class='cell-content'>${name}<div class='desc'>${desc}</div></div>`
+            : "";
+    }
+    saveData();
+}
+
+function saveData() {
+    const cells = document.querySelectorAll("#schedule-table td[data-day]");
+    let data = {};
+    cells.forEach(c => {
+        if (c.innerHTML.trim() !== "") {
+            const key = `${currentMonday.toISOString()}_${c.dataset.day}_${c.dataset.time}_${c.dataset.col}`;
+            data[key] = c.innerHTML;
+        }
+    });
+    localStorage.setItem("scheduleData", JSON.stringify(data));
+}
+
+function loadData() {
+    const data = JSON.parse(localStorage.getItem("scheduleData") || "{}");
+    const cells = document.querySelectorAll("#schedule-table td[data-day]");
+    cells.forEach(c => {
+        const key = `${currentMonday.toISOString()}_${c.dataset.day}_${c.dataset.time}_${c.dataset.col}`;
+        if (data[key]) {
+            c.innerHTML = data[key];
+        }
+    });
+}
+
+function updateWeekRange() {
+    let endOfWeek = new Date(currentMonday);
+    endOfWeek.setDate(endOfWeek.getDate() + 4);
+    document.getElementById("week-range").textContent =
+        currentMonday.toLocaleDateString('sl-SI') + " - " + endOfWeek.toLocaleDateString('sl-SI');
+}
+
+function changeWeek(offset) {
+    currentMonday.setDate(currentMonday.getDate() + offset * 7);
+    renderSchedule();
+}
+
+renderSchedule();
+</script>
+</body>
+</html>
